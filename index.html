@@ -47,6 +47,11 @@ i::before{height:1px;margin-top:-.5px;background:#0006;box-shadow:none}
 i::after{top:43%;height:14%;left:-1px;right:-1px;--pin:linear-gradient(#77726a,#24221f);background:var(--pin) left/max(1px,6%) 100% no-repeat,var(--pin) right/max(1px,6%) 100% no-repeat}
 @media (max-width:599px){header{--w:min(30px,calc((94vw - 66px)/9))}.links{--w:min(24px,calc((94vw - 70px)/10))}}
 @media (min-width:600px){.links{--w:calc((var(--bw) - 74px)/21)}}
+/* iPhone Safari only shows a page behind its bars if the page scrolls, so give it spare picture above and below */
+html.bleed{--P:120px;height:auto;overflow:visible;overflow-x:hidden;overscroll-behavior:none;background:#14100f}
+html.bleed body{height:calc(100lvh + var(--P)*2);min-height:0;overflow:hidden;position:relative;touch-action:manipulation}
+html.bleed canvas{position:absolute;height:100%}
+html.bleed header{position:absolute;top:calc(var(--P) + max(36px,env(safe-area-inset-top) + 16px))}
 </style>
 </head>
 <body>
@@ -77,6 +82,12 @@ function sky(ny){
  const[a,A]=K[i],[b,B]=K[i+1],f=Math.max(0,Math.min(1,(t.h-a)/(b-a)));
  return{A,B,f,light:(A=='day'?1-f:0)+(B=='day'?f:0)};
 }
+const BLEED=/iPhone|iPod/.test(navigator.userAgent)&&!navigator.standalone,P=BLEED?120:0;
+if(BLEED){document.documentElement.classList.add('bleed');history.scrollRestoration='manual';
+ const park=()=>scrollTo(0,P);park();addEventListener('load',()=>setTimeout(park,60));addEventListener('pageshow',park);addEventListener('orientationchange',()=>setTimeout(park,300));
+ // drifting back after a swipe
+ let t;const back=()=>{clearTimeout(t);t=setTimeout(()=>{if(Math.abs(scrollY-P)>2)scrollTo({top:P,behavior:'smooth'})},250)};
+ addEventListener('scroll',back,{passive:true});addEventListener('touchend',back,{passive:true})}
 const cv=document.getElementById('c'),x=cv.getContext('2d'),IM={};
 // Two layers: each city's skyline zooms to fit the opening, and the window frame and floor stay pinned to the screen.
 // Numbers are in the original pictures' pixels (the files are stored at twice that size).
@@ -86,13 +97,13 @@ const SW=1344,SH=756,LAND=352,MID=[655,675]; // skyline size, landmark height, c
 const poly=(pts,c)=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();if(c){x.fillStyle=c;x.fill()}};
 function draw(){
  if(Object.values(IM).some(i=>!i.complete))return;
- const w=cv.clientWidth,h=cv.clientHeight,d=cv.width/w,G=w/h<.7?TALL:WIDE;
+ const w=cv.clientWidth,full=cv.clientHeight,h=BLEED?innerHeight+P:full,d=cv.width/w,G=w/h<.7?TALL:WIDE;
  const k=G==TALL?w/G.fw:Math.max(.45,Math.min(w/1280,h/800));
  const side=Math.max(14,G.side*k*(G==TALL?.8:1)),T=Math.max(8,G.top*k),fl=G==TALL?Math.min(G.floor*k,h*.14):Math.max(30,G.floor*k);
  const L=side,R=w-side,B=h-fl,OW=R-L,OH=B-T;
- x.setTransform(d,0,0,d,0,0);x.imageSmoothingQuality='high';x.globalAlpha=1;x.fillStyle='#14121a';x.fillRect(0,0,w,h);
+ x.setTransform(d,0,0,d,0,0);x.imageSmoothingQuality='high';x.globalAlpha=1;x.fillStyle='#14121a';x.fillRect(0,0,w,full);
  // zoom: fill the height, but keep the towers below the flipboard, and never leave a gap at the sides
- const board=document.querySelector('header').getBoundingClientRect().bottom;
+ const board=document.querySelector('header').getBoundingClientRect().bottom+scrollY;
  const s=Math.max(OW/2140,Math.min(OH/SH*1.15,(B-board-12)/LAND,OW/2/260));
  const top=L+OW*G.div[0],bot=L+OW*G.div[1];
  for(const ny of[0,1]){
@@ -117,7 +128,7 @@ function draw(){
  const F=IM[(G.p||'')+'frame'],q=2,fh=F.height/q,fx=Math.max(w/G.fw,k),cut=(sx,sy,sw,sh,dx,dy,dw,dh)=>x.drawImage(F,sx*q,sy*q,sw*q,sh*q,dx,dy,dw,dh);
  cut(0,0,G.fw,G.top,0,0,w,T);
  cut(0,0,G.side,G.sill,0,0,L,B+1);cut(G.fw-G.side,0,G.side,G.sill,R,0,side,B+1);
- cut(0,G.sill,G.fw,fh-G.sill,(w-G.fw*fx)/2,B,G.fw*fx,fl);
+ cut(0,G.sill,G.fw,fh-G.sill,(w-G.fw*fx)/2,B,G.fw*fx,full-B);
 }
 function size(){const d=Math.min(3,devicePixelRatio||1);cv.width=cv.clientWidth*d;cv.height=cv.clientHeight*d;draw()}
 addEventListener('resize',size);
